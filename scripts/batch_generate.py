@@ -47,6 +47,7 @@ Usage examples:
     python scripts/batch_generate.py --language chinese
     python scripts/batch_generate.py --language French
     python scripts/batch_generate.py --language zh
+python scripts/batch_generate.py --language en,zh      # several languages, all combinations
 """
 import os
 import re
@@ -116,6 +117,8 @@ _LLM_TO_MODEL: dict[str, str] = {
     "claude_cli:claude-sonnet-5-5":     "sonnet",
     "claude_cli:claude-haiku-5-5":      "haiku",
     "claude_cli:claude-opus-5-5":       "opus",
+    "claude_cli:claude-sonnet-5-6":     "sonnet-5-6",
+    "claude_cli:claude-opus-5-6":       "opus-5-6",
 }
 
 
@@ -403,7 +406,11 @@ def cli() -> None:
     help="Comma-separated content level(s) to generate (intro/core/college/research). "
          "Multiple levels run all combinations.",
 )
-@click.option("--language", default="en", show_default=True, help="Output language code.")
+@click.option(
+    "--language", default="en", show_default=True,
+    help="Comma-separated output language(s) (code or name, e.g. en,zh). "
+         "Multiple languages run all combinations.",
+)
 @click.option(
     "--llm", default="claude_cli:claude-sonnet-5-5", show_default=True,
     envvar="CB_LLM", help="LLM backend string passed to spl3.",
@@ -452,7 +459,7 @@ def generate(
         spl_dir = Path.home() / "projects" / "digital-duck" / "SPL.py"
 
     model = _llm_to_model(llm)
-    language = _resolve_lang(language)
+    languages = list(dict.fromkeys(_resolve_lang(l) for l in language.split(",") if l.strip())) or ["en"]
     include_set = {t.strip() for t in include_targets.split(",")} if include_targets else None
     exclude_set = {t.strip() for t in exclude_targets.split(",")} if exclude_targets else set()
     requested_levels = [l.strip() for l in level.split(",")] if level else None
@@ -470,7 +477,7 @@ def generate(
         if missing:
             click.echo(f"[warn] Unknown domain(s): {', '.join(sorted(missing))}", err=True)
 
-    jobs = []  # list of (domain_id, target, eff_level, style)
+    jobs = []  # list of (domain_id, target, eff_level, style, language)
     seen_targets: set[str] = set()
     for entry in targets_domains:
         did = entry["id"]
@@ -487,10 +494,11 @@ def generate(
             seen_targets.add(target)
             for eff_level in levels_for_domain:
                 style = _resolve_style(eff_level, entry.get("tags", []))
-                if skip_existing and _already_generated(entry, target, model, language, eff_level):
-                    click.echo(f"[skip] {did}/{target} level={eff_level} ({model}): already in catalog")
-                    continue
-                jobs.append((did, target, eff_level, style))
+                for lang in languages:
+                    if skip_existing and _already_generated(entry, target, model, lang, eff_level):
+                        click.echo(f"[skip] {did}/{target} level={eff_level} lang={lang} ({model}): already in catalog")
+                        continue
+                    jobs.append((did, target, eff_level, style, lang))
 
     if include_set:
         missing = include_set - seen_targets
@@ -502,15 +510,15 @@ def generate(
         return
 
     click.echo(f"\n{'DRY RUN — ' if dry_run else ''}Planned {len(jobs)} generation job(s)  [model={model}]:\n")
-    for did, target, eff_level, style in jobs:
-        click.echo(f"  {did:30s}  target={target:35s}  level={eff_level:10s}  style={style}")
+    for did, target, eff_level, style, lang in jobs:
+        click.echo(f"  {did:30s}  target={target:35s}  level={eff_level:10s}  lang={lang:4s}  style={style}")
     click.echo()
 
     if dry_run:
         return
 
     succeeded, failed = 0, 0
-    for idx, (did, target, eff_level, style) in enumerate(jobs):
+    for idx, (did, target, eff_level, style, language) in enumerate(jobs):
         click.echo(f"{'='*70}")
         click.echo(f"GENERATING  domain={did}  target={target}  level={eff_level}  style={style}  lang={language}  model={model}")
         click.echo(f"{'='*70}")

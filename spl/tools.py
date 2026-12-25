@@ -566,9 +566,68 @@ def _inline_md(text: str) -> str:
     return text
 
 
+_TABLE_SEP_RE = re.compile(r'^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$')
+_LIST_RE = re.compile(r'^(\s*)([-*+]|\d+[.)])\s+(.+)$')
+
+
+def _split_row(line: str) -> list[str]:
+    line = line.strip()
+    if line.startswith('|'):
+        line = line[1:]
+    if line.endswith('|'):
+        line = line[:-1]
+    # keep "\|" and "|" inside $...$ out of scope: LLM tables rarely use them
+    return [c.strip() for c in line.split('|')]
+
+
+def _render_table(rows: list[str]) -> str:
+    head = _split_row(rows[0])
+    body = [_split_row(r) for r in rows[2:]]
+    h = ''.join(f'<th>{_inline_md(c)}</th>' for c in head)
+    b = ''.join(
+        '<tr>' + ''.join(f'<td>{_inline_md(c)}</td>' for c in r) + '</tr>' for r in body
+    )
+    return (f'<table class="cb-table"><thead><tr>{h}</tr></thead>'
+            f'<tbody>{b}</tbody></table>')
+
+
+def _render_list(items: list[tuple[int, str, str]]) -> str:
+    """items: (indent, 'ul'|'ol', text) → nested <ul>/<ol> HTML."""
+    out: list[str] = []
+    stack: list[tuple[int, str]] = []   # (indent, tag)
+    for indent, tag, text in items:
+        while stack and indent < stack[-1][0]:
+            out.append(f'</li></{stack.pop()[1]}>')
+        if stack and indent == stack[-1][0]:
+            if stack[-1][1] == tag:
+                out.append('</li>')
+            else:
+                out.append(f'</li></{stack.pop()[1]}>')
+                stack.append((indent, tag)); out.append(f'<{tag}>')
+        elif not stack or indent > stack[-1][0]:
+            stack.append((indent, tag)); out.append(f'<{tag}>')
+        out.append(f'<li>{_inline_md(text)}')
+    while stack:
+        out.append(f'</li></{stack.pop()[1]}>')
+    return ''.join(out)
+
+
 def _md_to_html(md: str) -> str:
     """Minimal Markdown → HTML.  Preserves $...$ and $$...$$ for MathJax."""
     lines = md.split('\n')
+    list_buf: list[tuple[int, str, str]] = []
+    table_buf: list[str] = []
+
+    def flush_blocks() -> None:
+        if list_buf:
+            out.append(_render_list(list_buf)); list_buf.clear()
+        if table_buf:
+            if len(table_buf) >= 2 and _TABLE_SEP_RE.match(table_buf[1]):
+                out.append(_render_table(table_buf))
+            else:
+                para_buf.extend(_inline_md(r) for r in table_buf)
+                flush_para_raw()
+            table_buf.clear()
     out: list[str] = []
     in_code = False
     in_dmath = False   # inside a multi-line $$ ... $$ block
@@ -576,10 +635,14 @@ def _md_to_html(md: str) -> str:
     math_buf: list[str] = []
     para_buf: list[str] = []
 
-    def flush_para() -> None:
+    def flush_para_raw() -> None:
         if para_buf:
             out.append(f'<p>{" ".join(para_buf)}</p>')
             para_buf.clear()
+
+    def flush_para() -> None:
+        flush_para_raw()
+        flush_blocks()
 
     # diagram feature state (raw HTML passthrough + mermaid fence lang tag)
     in_raw_html = False
@@ -656,12 +719,30 @@ def _md_to_html(md: str) -> str:
             out.append(f'<h{lvl} id="{slug}">{text}</h{lvl}>')
             continue
 
-        # ── list items (bullet or numbered) ───────────────────────────────────
-        m = re.match(r'^(?:[-*]|\d+\.)\s+(.+)$', line)
-        if m:
-            flush_para()
-            out.append(f'<li>{_inline_md(m.group(1))}</li>')
+        # ── table rows (consecutive lines starting with "|") ──────────────────
+        if line.lstrip().startswith('|'):
+            flush_para_raw()
+            if list_buf:
+                out.append(_render_list(list_buf)); list_buf.clear()
+            table_buf.append(line)
             continue
+        if table_buf:
+            flush_blocks()
+
+        # ── list items (bullet or numbered, indentation = nesting) ────────────
+        m = _LIST_RE.match(line)
+        if m and not re.match(r'^---+$', line.strip()):
+            flush_para_raw()
+            tag = 'ol' if m.group(2)[0].isdigit() else 'ul'
+            list_buf.append((len(m.group(1).expandtabs(4)), tag, m.group(3)))
+            continue
+        if list_buf and line.strip() and line.startswith((' ', '\t')):
+            # lazy continuation of the previous list item
+            i, t, txt = list_buf[-1]
+            list_buf[-1] = (i, t, txt + ' ' + line.strip())
+            continue
+        if list_buf:
+            flush_blocks()
 
         # Horizontal rule
         if re.match(r'^---+$', line.strip()):
@@ -677,6 +758,7 @@ def _md_to_html(md: str) -> str:
         para_buf.append(_inline_md(line))
 
     flush_para()
+    flush_blocks()
     return '\n'.join(out)
 
 
@@ -687,7 +769,12 @@ h2{font-size:1.45rem;color:#1e3a5f;margin-bottom:12px}
 h3{font-size:1.1rem;color:#2e4a7f;margin:20px 0 8px}
 h4{font-size:1rem;color:#3a5a8f;margin:16px 0 6px}
 p{margin-bottom:16px;font-size:1rem}
-li{margin-bottom:6px;margin-left:24px;font-size:1rem}
+ul,ol{margin:0 0 16px 24px}
+li{margin-bottom:6px;font-size:1rem}
+li>ul,li>ol{margin:6px 0 0 20px}
+table.cb-table{border-collapse:collapse;margin:16px 0;font-size:.95rem}
+table.cb-table th,table.cb-table td{border:1px solid #d8d8d0;padding:6px 12px;text-align:left}
+table.cb-table th{background:#f0f0ea;color:#1e3a5f}
 pre{background:#f4f4f0;border:1px solid #d8d8d0;border-radius:6px;
     padding:16px 20px;overflow-x:auto;margin:16px 0}
 code{font-family:Menlo,Consolas,monospace;font-size:.87em}

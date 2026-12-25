@@ -65,8 +65,20 @@ qualitative idea; state such ideas in words. Every equation must be complete,
 valid LaTeX: balanced braces, and every fraction written as \frac{...}{...}.
 Refer to concepts by their natural-language names in {language}; never write
 identifiers containing underscores in the prose.
-Refer to concepts by their natural-language names in {language}; never write
-identifiers containing underscores in the prose.
+
+MARKDOWN FORMAT (the page is rendered by a minimal Markdown converter — follow
+these rules exactly or the layout breaks):
+- Tables: put a blank line before and after the table. Each row is on its own
+  line, starts and ends with "|". The second line is the separator row, e.g.
+  |---|---|, with the same number of columns as the header. Never put a table
+  row, or the whole table, on one line. Keep cells short and plain text (no
+  line breaks, no list items inside a cell).
+- Lists: put a blank line before the first item. One item per line, starting
+  with "- " (bullets) or "1. " (numbers). Nest a sub-list by indenting it 3
+  spaces under its parent item. Never run several items together on one line,
+  and never start a list on the line directly after a sentence.
+- Bold with **text**, italic with *text*; headings only as ## / ### lines on
+  their own line. No raw HTML except the <figure> block described below.
 If the context includes a [Diagram: type — hint], generate a diagram
 immediately after the main explanation (before any closing summary). Choose
 whichever option better serves the hint:
@@ -119,6 +131,10 @@ a display equation), preserve it — including those delimiters — exactly
 as mathematical notation; never drop the delimiters or convert the LaTeX
 into a plain-text description of the equation. A bare, undelimited LaTeX
 command left in the output renders as broken raw text, not a formula.
+Preserve Markdown structure too: keep every table (header line, |---| separator
+line, one row per line, blank line before and after), keep lists one item per
+line with nested items indented 3 spaces and a blank line before the list, and
+keep mermaid fences and <figure> blocks intact.
 
 SECTION:
 {section}
@@ -164,6 +180,10 @@ every equation complete, valid LaTeX. Refer to every concept by its
 natural-language name in {language}; never write identifiers containing
 underscores. Write every word of the output, including any structural
 headers, entirely in {language}.
+Markdown format: blank line before and after any list or table; one list item
+per line ("- " or "1. "), nested items indented 3 spaces; a table has a header
+line, a |---|---| separator line and one row per line — never several rows on
+one line. No raw HTML.
 Output only the section. No preamble.
 $$;
 

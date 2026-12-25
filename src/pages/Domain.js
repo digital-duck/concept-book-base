@@ -1,4 +1,5 @@
 import { getLocale, i18n } from '../i18n.js'
+import { getDefaultLevel } from '../lib/prefs.js'
 import { loadCatalog, catalogText } from '../data/catalog.js'
 import { Header } from '../components/Header.js'
 import { GraphViewer } from '../components/GraphViewer.js'
@@ -82,7 +83,7 @@ export async function Domain(container, { id } = {}) {
     page.appendChild(attr)
   }
 
-  const level = domain.default_level || 'intro'
+  const level = getDefaultLevel() || domain.default_level || 'intro'
   // Content language starts at the top-bar (UI) language; the content panel's
   // Language dropdown can override it until the next top-bar change.
   const lang = getLocale()

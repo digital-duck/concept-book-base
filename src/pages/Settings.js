@@ -1,5 +1,6 @@
 import { Header } from '../components/Header.js'
 import { i18n, bindI18n, t } from '../i18n.js'
+import { LEVELS, getDefaultLevel, setDefaultLevel } from '../lib/prefs.js'
 
 // Adapters that need a user-supplied API key (shown in the Settings form).
 // claude_cli authenticates via the local CLI's own login; ollama is local —
@@ -155,9 +156,36 @@ export async function Settings(container) {
         <span id="cb-spl-limits-status" class="cb-settings__status"></span>
       </div>
     </section>
+    <section class="cb-settings__section">
+      <div class="cb-settings__section-title" data-t="settings.display_section"></div>
+      <div class="cb-settings__pair">
+        <div class="cb-settings__field">
+          <label class="cb-settings__label" data-t="settings.default_level"></label>
+          <select id="cb-default-level" class="cb-settings__select">
+            <option value="" data-t="settings.level_domain_default"></option>
+            ${LEVELS.map(v => `<option value="${v}" data-t="level.${v}"></option>`).join('')}
+          </select>
+          <span style="font-size:0.78rem;color:#6b7280" data-t="settings.default_level_hint"></span>
+        </div>
+      </div>
+      <div class="cb-settings__row" style="margin-top:16px">
+        <span id="cb-default-level-status" class="cb-settings__status"></span>
+      </div>
+    </section>
   `
   bindI18n(main)
   container.appendChild(main)
+
+  // ── Default level (client-side, applied on the next domain load) ───────────
+  const levelSel = main.querySelector('#cb-default-level')
+  const levelStatus = main.querySelector('#cb-default-level-status')
+  levelSel.value = getDefaultLevel()
+  levelSel.addEventListener('change', () => {
+    setDefaultLevel(levelSel.value)
+    levelStatus.textContent = t('settings.saved')
+    levelStatus.style.color = '#16a34a'
+    setTimeout(() => { levelStatus.textContent = '' }, 3000)
+  })
 
   // ── LLM section ────────────────────────────────────────────────────────────
   const adapterSel = main.querySelector('#cb-adapter')

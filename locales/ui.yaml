@@ -256,6 +256,18 @@ settings:
   title:
     en: Settings
     zh: 设置
+  display_section:
+    en: Display
+    zh: 显示
+  default_level:
+    en: Default level
+    zh: 默认级别
+  level_domain_default:
+    en: Use each domain's default
+    zh: 使用各领域的默认级别
+  default_level_hint:
+    en: Initial value of the Level dropdown in the content panel (saved in this browser).
+    zh: 内容面板中“级别”下拉框的初始值（保存在此浏览器中）。
   llm_section:
     en: SPL Adapter and Model Configuration
     zh: SPL 适配器与模型配置
