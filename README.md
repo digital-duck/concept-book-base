@@ -15,21 +15,21 @@ into without forking core files.
 
 | Book title | github.io URL | GitHub URL |
 |---|---|---|
-| Algorithms | https://digital-duck.github.io/cb-algorithms/ | https://github.com/digital-duck/cb-algorithms |
-| Biology | https://digital-duck.github.io/cb_biology/ | https://github.com/digital-duck/cb_biology |
-| Calculus | https://digital-duck.github.io/cb-calculus/ | https://github.com/digital-duck/cb-calculus |
-| Chemistry | https://digital-duck.github.io/cb-chemistry/ | https://github.com/digital-duck/cb-chemistry |
-| College Physics Companion | https://digital-duck.github.io/cb-college-physics/ | https://github.com/digital-duck/cb-college-physics |
-| Data Science | https://digital-duck.github.io/cb-data-science/ | https://github.com/digital-duck/cb-data-science |
-| Data Structures | https://digital-duck.github.io/cb-data-structure/ | https://github.com/digital-duck/cb-data-structure |
-| Graph Theory (intro) | https://digital-duck.github.io/cb-graph-intro/ | https://github.com/digital-duck/cb-graph-intro |
-| Graph Theory | https://digital-duck.github.io/cb-graph-network/ | https://github.com/digital-duck/cb-graph-network |
+| Algorithms 算法 | https://digital-duck.github.io/cb-algorithms/ | https://github.com/digital-duck/cb-algorithms |
+| Biology 生物学 | https://digital-duck.github.io/cb_biology/ | https://github.com/digital-duck/cb_biology |
+| Calculus 微积分 | https://digital-duck.github.io/cb-calculus/ | https://github.com/digital-duck/cb-calculus |
+| Chemistry 化学| https://digital-duck.github.io/cb-chemistry/ | https://github.com/digital-duck/cb-chemistry |
+| College Physics 物理 | https://digital-duck.github.io/cb-college-physics/ | https://github.com/digital-duck/cb-college-physics |
+| Data Science 数据学| https://digital-duck.github.io/cb-data-science/ | https://github.com/digital-duck/cb-data-science |
+| Data Structures 数据结构 | https://digital-duck.github.io/cb-data-structure/ | https://github.com/digital-duck/cb-data-structure |
+| Graph Theory 图论 | https://digital-duck.github.io/cb-graph-intro/ | https://github.com/digital-duck/cb-graph-intro |
+| Graph Theory 图论| https://digital-duck.github.io/cb-graph-network/ | https://github.com/digital-duck/cb-graph-network |
 | 精气神 Jing-Qi-Shen | https://digital-duck.github.io/cb-jinqishen/ | https://github.com/digital-duck/cb-jinqishen |
-| Linear Algebra | https://digital-duck.github.io/cb-linalg/ | https://github.com/digital-duck/cb-linalg |
+| Linear Algebra 线性代数 | https://digital-duck.github.io/cb-linalg/ | https://github.com/digital-duck/cb-linalg |
 | Meta-Health 元健康 | https://digital-duck.github.io/cb-meta-health/ | https://github.com/digital-duck/cb-meta-health |
-| Statistics | https://digital-duck.github.io/cb-statistics/ | https://github.com/digital-duck/cb-statistics |
-| World Powers | https://digital-duck.github.io/cb-world-powers/ | https://github.com/digital-duck/cb-world-powers |
-| 字 Zinets | https://digital-duck.github.io/cb-zinets/ | https://github.com/digital-duck/cb-zinets |
+| Statistics 统计学 | https://digital-duck.github.io/cb-statistics/ | https://github.com/digital-duck/cb-statistics |
+| World Powers 世界强国史 | https://digital-duck.github.io/cb-world-powers/ | https://github.com/digital-duck/cb-world-powers |
+| 字网 Zinets | https://digital-duck.github.io/cb-zinets/ | https://github.com/digital-duck/cb-zinets |
 
 The phone layout, offline reading and proofreading notes are in this template. They reach a site by porting this template's commit into it; see the `port-cb-mobile` change in the graph-store `concept-book-base` store.
 
