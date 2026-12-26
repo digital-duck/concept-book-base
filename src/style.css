@@ -961,3 +961,6 @@ button { cursor: pointer; font-family: inherit; }
 .cb-narrow .cb-card__header { flex-wrap: wrap; }
 .cb-narrow .cb-card__tags { flex-shrink: 1; min-width: 0; max-width: 100%; }
 .cb-narrow .cb-card__tags > * { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Concepts with no page yet are dimmed in the phone's Path view. */
+.cb-narrow .cb-ide-toc__list a.cb-ide-toc__nopage { opacity: 0.5; }
