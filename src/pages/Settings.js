@@ -12,6 +12,8 @@ const ADAPTERS = {
   claude_cli: {
     label: 'Claude CLI',
     models: [
+      { value: 'claude-opus-5-6', label: 'Opus 5.6' },
+      { value: 'claude-sonnet-5-6', label: 'Sonnet 5.6' },
       { value: 'claude-sonnet-5', label: 'Sonnet 5' },
       { value: 'claude-haiku-4-5-20251001', label: 'Haiku 4.5' },
       { value: 'claude-opus-4-8', label: 'Opus 4.8' },
@@ -20,6 +22,8 @@ const ADAPTERS = {
   anthropic: {
     label: 'Anthropic',
     models: [
+      { value: 'claude-opus-5-6', label: 'Claude Opus 5.6' },
+      { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
       { value: 'claude-sonnet-5', label: 'Claude Sonnet 5' },
       { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
       { value: 'claude-opus-4-8', label: 'Claude Opus 4.8' },

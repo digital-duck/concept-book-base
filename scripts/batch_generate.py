@@ -109,25 +109,19 @@ def _resolve_lang(raw: str) -> str:
 from level_style import LEVEL_TO_STYLE as _LEVEL_TO_STYLE, resolve_style as _resolve_style  # noqa: E402
 
 
-# Maps spl3 llm strings → short model names used as folder segments.
-# For ollama:{name}, the name is used directly if not listed here.
-_LLM_TO_MODEL: dict[str, str] = {
-    "ollama:gemma3":                    "gemma3",
-    "ollama:gemma4":                    "gemma4",
-    "claude_cli:claude-sonnet-5-5":     "sonnet",
-    "claude_cli:claude-haiku-5-5":      "haiku",
-    "claude_cli:claude-opus-5-5":       "opus",
-    "claude_cli:claude-sonnet-5-6":     "sonnet-5-6",
-    "claude_cli:claude-opus-5-6":       "opus-5-6",
-}
-
-
 def _llm_to_model(llm: str) -> str:
-    if llm in _LLM_TO_MODEL:
-        return _LLM_TO_MODEL[llm]
-    if llm.startswith("ollama:"):
-        return llm[len("ollama:"):]
-    return llm.replace(":", "_").replace("-", "_")
+    """Output-folder name for an spl3 --llm string: the exact model id, version
+    included, so a folder always says which model wrote it.
+
+        claude_cli:claude-sonnet-5-5 -> claude-sonnet-5-5
+        ollama:gemma4                -> gemma4
+        anthropic:claude-opus-5-6    -> claude-opus-5-6
+
+    Characters that are unsafe in a path segment ("/" in openrouter ids, ":" in
+    tags) become "_"; the API's path_safety only allows letters, digits, _ and -.
+    """
+    name = llm.split(":", 1)[1] if ":" in llm else llm
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", name).replace(".", "_")
 
 
 def _ensure_graph_html(domain_id: str) -> None:
