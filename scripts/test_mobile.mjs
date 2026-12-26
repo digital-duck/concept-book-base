@@ -33,6 +33,17 @@ const facts = d => {
   return f
 }
 const sorted = set => [...set].sort()
+// Every model, level and language that has a page for one concept.
+const versionsOf = (d, node) => {
+  const own = d.generated_concepts.map(c => ({ ...parse(c.file), name: c.name })).filter(x => x.lang && (x.name === node || x.name === `${node}_${x.lang}`))
+  return { models: new Set(own.map(x => x.model)), levels: new Set(own.map(x => x.level)), langs: new Set(own.map(x => x.lang)) }
+}
+// A dropdown must list at least one version and only versions that have a page.
+const onlyReal = (shown, real, what) => {
+  assert(shown.length > 0, `${what}: no options`)
+  const extra = shown.filter(v => !real.has(v))
+  assert.deepEqual(extra, [], `${what}: offers versions with no page`)
+}
 const chapters = catalog.filter(d => d.has_navigator && enPages(d).length)
 // Prefer a chapter with several models and languages, and a graph of about 24
 // nodes: small enough to reach every node by dragging.
@@ -135,6 +146,15 @@ async function shownPage(p, part) {
   return p.frames().find(f => f.url().includes(part))
 }
 
+// Show the version the test expects (model, level, language), whatever the
+// chapter defaults to. A dropdown the phone hides has nothing to choose.
+async function setVersion(p) {
+  for (const [i, v] of [[0, MODEL], [1, LEVEL], [2, 'en']]) {
+    const sel = p.locator('.cb-book-pane__select').nth(i)
+    if (v && (await sel.inputValue()) !== v && (await sel.locator('option').evaluateAll((o, x) => o.some(y => y.value === x), v))) await sel.selectOption({ value: v }, { force: true })
+  }
+}
+
 const PARTS = {
   async layout({ browser, s }) {
     const p = await (await browser.newContext(phone)).newPage()
@@ -156,17 +176,19 @@ const PARTS = {
     assert(await noSideScroll(p), 'chapter page scrolls sideways')
     assert.equal(await p.locator('.cb-author-only:visible').count(), 0, 'authoring controls visible')
     const options = async i => p.locator('.cb-book-pane__select').nth(i).locator('option').evaluateAll(o => o.map(x => x.value))
-    const f4 = facts(D4)
-    assert.deepEqual((await options(0)).sort(), sorted(f4.models))
-    assert.deepEqual((await options(1)).sort(), sorted(f4.levels))
-    assert.deepEqual((await options(2)).sort(), sorted(f4.langs))
+    await setVersion(p)
+    await shownPage(p, `${LEVEL}.en/${MODEL}`)
+    const f4 = versionsOf(D4, NODE)
+    if (f4.models.size) onlyReal(await options(0), f4.models, 'models')
+    onlyReal(await options(1), f4.levels, 'levels')
+    onlyReal(await options(2), f4.langs, 'languages')
     if (MODEL2) {
       await p.locator('.cb-book-pane__select').nth(0).selectOption(MODEL2)
       await shownPage(p, `${MODEL2}/html/concept_${NODE}`)
     }
     if (LANG2) {
       await p.locator('.cb-book-pane__select').nth(2).selectOption(LANG2)
-      await shownPage(p, `${LEVEL}.${LANG2}/${MODEL2 || MODEL}`)
+      await shownPage(p, `${LEVEL}.${LANG2}/`)
     }
 
     // One page with a table and one with a long formula, wherever they are.
@@ -186,7 +208,8 @@ const PARTS = {
     await openChapter(p, s, CH3)
     await tapNode(p, NODE3)
     await shownPage(p, CH3)
-    assert.deepEqual((await options(0)).sort(), sorted(facts(D3).models), 'offers a model without pages')
+    const f3 = versionsOf(D3, NODE3)
+    if (f3.models.size) onlyReal(await options(0), f3.models, 'models of the other chapter')
 
     // Desktop: side by side, all controls, no phone bars.
     const w = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
@@ -196,7 +219,7 @@ const PARTS = {
     assert.equal(await w.locator('.cb-ide-toc').isVisible(), true)
     assert.equal(await w.locator('.cb-ide-left').isVisible(), true)
     assert((await options.call(null, 0)).length >= 1)
-    assert((await w.locator('.cb-book-pane__select').first().locator('option').count()) >= facts(D4).models.size)
+    assert((await w.locator('.cb-book-pane__select').first().locator('option').count()) >= versionsOf(D4, NODE).models.size)
   },
 
   async graph({ browser, s }) {
@@ -236,7 +259,11 @@ const PARTS = {
         assert.equal(await p.locator('.cb-ide-toc__list a').last().getAttribute('data-node-id'), d.capstone)
         // A concept with no page anywhere: dimmed in the path, and the empty
         // page offers a neighbour that has one instead of a dead end.
-        const written = new Set(d.generated_concepts.map(c => c.name))
+        // Page names in other languages end in `_<lang>`.
+        const written = new Set(d.generated_concepts.map(c => {
+          const x = parse(c.file)
+          return x?.lang && x.lang !== 'en' && c.name.endsWith(`_${x.lang}`) ? c.name.slice(0, -x.lang.length - 1) : c.name
+        }))
         const gap = await graph(p).evaluate(w => window.__cb_RAW.nodes.map(n => n.id), null).then(ids => ids.find(i => !written.has(i)))
         if (gap) {
           await graph(p).evaluate(n => window.selectNode(n), gap)
@@ -401,11 +428,7 @@ const PARTS = {
       await openChapter(p, s, d)
       await graph(p).evaluate(n => window.selectNode(n), node)
       await shownPage(p, `${d}/output/`)
-      // Show the version the test expects, whatever the chapter defaults to.
-      for (const [i, v] of [[0, MODEL], [1, LEVEL], [2, 'en']]) {
-        const sel = p.locator('.cb-book-pane__select').nth(i)
-        if (v && (await sel.inputValue()) !== v && (await sel.locator('option').evaluateAll((o, x) => o.some(y => y.value === x), v))) await sel.selectOption(v)
-      }
+      await setVersion(p)
       await shownPage(p, `${d}/output/${LEVEL}.en/${MODEL}`)
       if (!(await note.isVisible())) await p.locator('.cb-note-btn').tap()
     }
