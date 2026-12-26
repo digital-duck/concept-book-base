@@ -94,7 +94,20 @@ def fix(html: str) -> str:
             out.append(f'<ul>{lis}</ul>')
             items.clear()
 
+    in_toc = False
     for line in html.split('\n'):
+        # Book-index TOC: its bare <li> lines are already inside <ol> and must
+        # stay as-is. Undo the wrapping an earlier version of this script added.
+        if '<nav class="toc">' in line:
+            in_toc = True
+        if in_toc:
+            close_list()
+            if line.startswith('<ul><li>') and line.endswith('</li></ul>'):
+                line = line[4:-5].replace('</li><li>', '</li>\n<li>')
+            out.append(line)
+            if '</nav>' in line:
+                in_toc = False
+            continue
         m = LI.match(line)
         if m:
             items.append([m.group(1), []])

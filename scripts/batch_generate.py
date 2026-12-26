@@ -130,6 +130,24 @@ def _llm_to_model(llm: str) -> str:
     return llm.replace(":", "_").replace("-", "_")
 
 
+def _ensure_graph_html(domain_id: str) -> None:
+    """Render output/graph.html if missing — the app needs it to show a chapter."""
+    out = DOMAINS_DIR / domain_id / "output" / "graph.html"
+    src = DOMAINS_DIR / domain_id / "input" / "graph.yaml"
+    if out.is_file() or not src.is_file():
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "concept_graph.py"),
+         "--domain", str(src), "visualize", "--format", "html", "--output", str(out)],
+        capture_output=True, text=True,
+    )
+    if r.returncode == 0:
+        click.echo(f"[graph] rendered {out.relative_to(REPO_ROOT)}")
+    else:
+        click.echo(f"[warn] {domain_id}: could not render graph.html: {r.stderr.strip()[-200:]}", err=True)
+
+
 def _load_catalog() -> list[dict]:
     return read_catalog(CATALOG_PATH)
 
@@ -504,6 +522,10 @@ def generate(
         missing = include_set - seen_targets
         if missing:
             click.echo(f"[warn] --include targets not found in any domain: {', '.join(sorted(missing))}", err=True)
+
+    if not dry_run:
+        for entry in targets_domains:
+            _ensure_graph_html(entry["id"])
 
     if not jobs:
         click.echo("No jobs to run.")
