@@ -46,6 +46,7 @@ export function Header({ domainName = '' } = {}) {
 
   const settingsLink = document.createElement('a')
   settingsLink.href = '#/settings'
+  settingsLink.className = 'cb-author-only'
   i18n(settingsLink, 'nav.settings')
   nav.appendChild(settingsLink)
 

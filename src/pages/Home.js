@@ -1,11 +1,13 @@
 import { loadCatalog } from '../data/catalog.js'
 import { DomainCard } from '../components/DomainCard.js'
 import { Header } from '../components/Header.js'
+import { HomeTools } from '../components/HomeTools.js'
 import { t, tagLabel } from '../i18n.js'
 
 export async function Home(container) {
   container.innerHTML = ''
   container.appendChild(Header())
+  container.appendChild(HomeTools())
 
   const main = document.createElement('main')
   main.className = 'cb-home'

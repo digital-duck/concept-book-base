@@ -1,6 +1,8 @@
 import './style.css'
+import './lib/narrow.js'
 import { register, start, refresh } from './router.js'
 import { applyI18n } from './i18n.js'
+import { registerServiceWorker } from './lib/offline.js'
 import { Home } from './pages/Home.js'
 import { Domain } from './pages/Domain.js'
 import { About } from './pages/About.js'
@@ -22,3 +24,4 @@ window.addEventListener('cb:localeChanged', () => {
 })
 
 start()
+registerServiceWorker()
