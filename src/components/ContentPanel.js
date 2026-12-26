@@ -3,6 +3,8 @@ import { conceptUrl, parseLevelLangModel } from '../lib/paths.js'
 import { checkExists, clearExistsCache } from '../lib/contentExists.js'
 import { loadCatalog, clearCatalogCache } from '../data/catalog.js'
 import { getLocale, i18n, t } from '../i18n.js'
+import { isNarrow } from '../lib/narrow.js'
+import { NoteEditor } from './NoteEditor.js'
 
 const LEVELS = ['intro', 'core', 'college', 'research']
 
@@ -27,6 +29,12 @@ function makeSelect(options, current, cls, titleKey) {
   const sel = document.createElement('select')
   sel.className = cls
   if (titleKey) i18n(sel, titleKey, { attr: 'title' })
+  _fillSelect(sel, options, current)
+  return sel
+}
+
+function _fillSelect(sel, options, current) {
+  sel.innerHTML = ''
   options.forEach(({ value, label }) => {
     const opt = document.createElement('option')
     opt.value = value
@@ -34,7 +42,21 @@ function makeSelect(options, current, cls, titleKey) {
     if (value === current) opt.selected = true
     sel.appendChild(opt)
   })
-  return sel
+}
+
+// Added to every concept page inside its iframe. On phones: smaller margins,
+// and tables/formulas/diagrams that scroll on their own instead of widening
+// the page.
+const _FRAME_CSS = `
+  nav.toc{display:none!important} .page{display:block!important}
+  .cb-narrow .page{padding:20px 16px!important}
+  .cb-narrow body{overflow-wrap:break-word}
+  .cb-narrow table,.cb-narrow pre{display:block;max-width:100%;overflow-x:auto}
+  .cb-narrow mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}
+  .cb-narrow mjx-container:not([display="true"]){display:inline-block;vertical-align:middle}
+`
+function _markFrame(doc) {
+  doc?.documentElement?.classList.toggle('cb-narrow', isNarrow())
 }
 
 // Catalog's generated_concepts entries only carry {name, label, file, model} —
@@ -46,9 +68,12 @@ function _fillConceptIndex(index, domain) {
   ;(domain.generated_concepts || []).forEach(c => {
     if (!c.name || !c.file) return
     const { level, lang, model } = parseLevelLangModel(c.file)
-    const list = index.get(c.name) || []
+    // Non-English entries are named after the file: `<node>_zh`.
+    const suffix = `_${lang}`
+    const node = lang !== 'en' && c.name.endsWith(suffix) ? c.name.slice(0, -suffix.length) : c.name
+    const list = index.get(node) || []
     list.push({ file: c.file, level, lang, model: c.model ?? model })
-    index.set(c.name, list)
+    index.set(node, list)
   })
 }
 
@@ -93,6 +118,8 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
   // language isn't generated and resolveContent() fell back (see below).
   let shownLang = state.lang
   let shownModel = state.model
+  // Learning order for the phone layout's Path view and Previous/Next.
+  let learningPath = []
 
   // Finds a catalog-known file for this node at the current level and the
   // given language (default: the selected one), preferring an entry matching
@@ -146,6 +173,7 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
   skipCacheLbl.appendChild(skipCacheChk)
   skipCacheLbl.appendChild(i18n(document.createElement('span'), 'panel.skip_cache'))
 
+  ;[refreshBtn, genBtn, skipCacheLbl, pdfBtn].forEach(x => x.classList.add('cb-author-only'))
   controls.append(modelSel, levelSel, langSel, refreshBtn, genBtn, skipCacheLbl, pdfBtn)
   el.appendChild(controls)
 
@@ -159,10 +187,53 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
 
   const contentArea = document.createElement('div')
   contentArea.className = 'cb-ide-content'
-  contentArea.innerHTML = `<p class="cb-panel__hint">${t('panel.hint_click')}</p>`
+  const startHint = document.createElement('p')
+  startHint.className = 'cb-panel__hint'
+  i18n(startHint, () => t(isNarrow() ? 'panel.hint_tap' : 'panel.hint_click'))
+  contentArea.appendChild(startHint)
 
   body.append(toc, contentArea)
   el.appendChild(body)
+
+  // ── Reading bar (phone layout): Previous / note / Next ───────────────────
+  const notes = NoteEditor()
+  const readBar = document.createElement('div')
+  readBar.className = 'cb-read-bar cb-narrow-only'
+  const prevBtn = document.createElement('button')
+  const nextBtn = document.createElement('button')
+  ;[[prevBtn, 'view.previous', -1], [nextBtn, 'view.next', 1]].forEach(([btn, key, step]) => {
+    btn.type = 'button'
+    btn.className = 'cb-btn'
+    i18n(btn, key)
+    btn.addEventListener('click', () => {
+      const n = learningPath[_pathIndex() + step]
+      if (n) display(n)
+    })
+  })
+  const position = document.createElement('span')
+  position.className = 'cb-read-bar__position'
+  readBar.append(prevBtn, position, notes.button, nextBtn)
+  el.append(notes.sheet, readBar)
+
+  // -1 before anything is shown, so Next opens the first step.
+  const _pathIndex = () => learningPath.findIndex(n => n.id === displayNodeId)
+
+  function syncReadBar() {
+    const i = _pathIndex()
+    prevBtn.disabled = i <= 0
+    nextBtn.disabled = i >= learningPath.length - 1
+    position.textContent = learningPath.length ? `${i < 0 ? '–' : i + 1} / ${learningPath.length}` : ''
+  }
+
+  // Show a node from the current path without re-anchoring the TOC.
+  function display(n) {
+    displayNodeId = n.id
+    displayNode = n
+    logWrap.style.display = 'none'
+    _highlightTocCurrent()
+    syncReadBar()
+    resolveContent()
+  }
 
   // ── Generate log panel ───────────────────────────────────────────────────
   const logWrap = document.createElement('div')
@@ -201,6 +272,7 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
   // already relabeled the nodes, so the TOC re-renders with the new labels.
   window.addEventListener('cb:localeChanged', e => {
     const { lang } = e.detail
+    _limitControls()
     if (CONTENT_LANGUAGES.some(l => l.code === lang)) {
       langSel.value = lang
       state.lang = lang
@@ -209,11 +281,57 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
     resolveContent()
   }, { signal })
 
+  // Phone layout: offer only the languages, levels and models that have a page
+  // for the current concept, and move the selection to one that does. Wide
+  // screens list everything, since Generate can create what is missing.
+  function _limitControls() {
+    const entries = isNarrow() ? conceptIndex.get(displayNodeId) || [] : []
+    const limit = (sel, key, all, pool) => {
+      const has = v => pool.some(e => e[key] === v)
+      if (pool.length && !has(state[key])) {
+        state[key] = key === 'lang' && has('en') ? 'en' : pool[0][key]
+      }
+      const extra = [...new Set(pool.map(e => e[key]))].filter(v => !all.some(o => o.value === v))
+      const options = pool.length
+        ? [...all.filter(o => has(o.value)), ...extra.map(v => ({ value: v, label: v }))]
+        : all
+      _fillSelect(sel, options, state[key])
+      sel.classList.toggle('cb-single', isNarrow() && (!pool.length || options.length < 2))
+      return pool.filter(e => e[key] === state[key])
+    }
+    let pool = limit(langSel, 'lang', CONTENT_LANGUAGES.map(l => ({ value: l.code, label: l.label })), entries)
+    pool = limit(levelSel, 'level', LEVELS.map(v => ({ value: v, label: t(`level.${v}`) })), pool)
+    limit(modelSel, 'model', MODELS, pool)
+  }
+
+  // Crossing the phone/desktop boundary (rotating or unfolding the device).
+  window.addEventListener('cb:narrowChanged', () => {
+    _anchorDefault()
+    renderToc(anchorNode)
+    _markFrame(contentArea.querySelector('iframe')?.contentDocument)
+    i18n(startHint, () => t(isNarrow() ? 'panel.hint_tap' : 'panel.hint_click'))
+    _limitControls()
+  }, { signal })
+
+  // On phones the Path view is useful before anything is tapped: it starts
+  // with the path to the chapter's capstone.
+  function _anchorDefault() {
+    if (!isNarrow() || anchorNodeId || !domain.capstone) return
+    const info = graphViewer?.getPath?.(domain.capstone)
+    if (info) { anchorNodeId = info.nodeId; anchorNode = info.node }
+  }
+  window.addEventListener('cb:graphLoaded', () => {
+    _anchorDefault()
+    if (anchorNodeId) renderToc(anchorNode)
+  }, { signal })
+
   // ── TOC ──────────────────────────────────────────────────────────────────
   // Rebuilt only when the *anchor* (graph-clicked) node changes — clicking
   // an entry inside the TOC never recomputes it, it only changes which
   // node's content is displayed (see the click handler below).
   function renderToc(anchorNode) {
+    learningPath = anchorNodeId ? graphViewer?.getLearningPath?.(anchorNodeId) || [] : []
+    syncReadBar()
     if (!anchorNodeId) {
       toc.innerHTML = `<p class="cb-panel__hint">${t('panel.hint_click')}</p>`
       return
@@ -221,7 +339,8 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
     const pathInfo = graphViewer?.getPath?.(anchorNodeId)
     const candidates = [...(pathInfo?.path || []), anchorNode].filter(Boolean)
     const seen = new Set()
-    const entries = candidates
+    // Alphabetical on wide screens; learning order in the phone's Path view.
+    const entries = isNarrow() && learningPath.length ? learningPath : candidates
       .filter(n => !seen.has(n.id) && seen.add(n.id))
       .sort((a, b) => a.label.localeCompare(b.label, getLocale()))
 
@@ -231,7 +350,7 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
     }
 
     toc.innerHTML = ''
-    const list = document.createElement('ul')
+    const list = document.createElement(isNarrow() ? 'ol' : 'ul')
     list.className = 'cb-ide-toc__list'
     entries.forEach(n => {
       const li = document.createElement('li')
@@ -247,11 +366,8 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
       if (n.id === displayNodeId) a.className = 'cb-ide-toc__current'
       a.addEventListener('click', (e) => {
         e.preventDefault()
-        displayNodeId = n.id
-        displayNode = n
-        logWrap.style.display = 'none'
-        _highlightTocCurrent()
-        resolveContent()
+        display(n)
+        window.dispatchEvent(new CustomEvent('cb:readRequested'))
       })
       li.appendChild(a)
       list.appendChild(li)
@@ -293,6 +409,8 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
   async function resolveContent() {
     if (!displayNodeId || !displayNode) return
     const token = ++_resolveToken
+    notes.setPage(null)
+    _limitControls()
 
     contentArea.innerHTML = `<p class="cb-panel__hint">${t('loading')}</p>`
 
@@ -334,6 +452,11 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
         notice.append(text, btn)
         contentArea.appendChild(notice)
       }
+      notes.setPage({
+        domain: domain.id, chapter: domain.name, node: displayNodeId, label: displayNode.label,
+        level: state.level, lang, model: shownModel,
+        file: found.url.slice(`${import.meta.env.BASE_URL}domains/${domain.id}/`.length),
+      })
       const iframe = document.createElement('iframe')
       iframe.className = 'cb-ide-content__frame'
       iframe.src = found.url
@@ -349,8 +472,9 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
           const doc = iframe.contentDocument
           if (!doc) return
           const style = doc.createElement('style')
-          style.textContent = 'nav.toc{display:none!important} .page{display:block!important}'
+          style.textContent = _FRAME_CSS
           doc.head.appendChild(style)
+          _markFrame(doc)
         } catch (_) { /* cross-origin or not yet ready — leave as-is */ }
       })
       contentArea.appendChild(iframe)
@@ -361,7 +485,7 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
         <div class="cb-ide-empty">
           <h3>${displayNode.label}</h3>
           ${displayNode.defines ? `<p>${displayNode.defines}</p>` : ''}
-          <p>${t('panel.missing', { model: state.model, level: state.level, lang: state.lang })}</p>
+          <p>${isNarrow() ? t(navigator.onLine ? 'panel.no_page' : 'panel.offline_missing') : t('panel.missing', { model: state.model, level: state.level, lang: state.lang })}</p>
         </div>
       `
     }
@@ -476,5 +600,6 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
     resolveContent()
   }, { signal })
 
+  _limitControls()
   return el
 }

@@ -843,3 +843,116 @@ button { cursor: pointer; font-family: inherit; }
   background: #e8edf5;
   border-color: #93c5fd;
 }
+
+/* ── Phone layout ──
+   `cb-narrow` is set on <html> by src/lib/narrow.js, the only place the
+   breakpoint is defined. */
+.cb-narrow-only { display: none; }
+.cb-narrow .cb-author-only { display: none !important; }
+
+.cb-narrow .cb-header__top { padding: 0 12px; gap: 8px; }
+.cb-narrow .cb-header__nav { gap: 10px; flex-shrink: 0; }
+.cb-narrow .cb-header__domain { min-width: 0; }
+.cb-narrow .cb-lang-picker { width: 96px; }
+
+.cb-narrow .cb-home-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 20px 0;
+}
+.cb-home-tools__status { font-size: 0.8rem; color: var(--color-muted); }
+
+.cb-narrow .cb-domain-page { height: 100dvh !important; }
+.cb-narrow .cb-domain-page .cb-header { --header-height: 48px; }
+.cb-narrow .cb-domain-page .cb-header__nav a,
+.cb-narrow .cb-domain-picker-bar,
+.cb-narrow .cb-ide-gutter { display: none; }
+
+/* One pane at a time. Hidden panes keep their size (visibility, not display):
+   the graph cannot measure itself at zero size. */
+.cb-narrow .cb-ide-layout { position: relative; }
+.cb-narrow .cb-ide-left,
+.cb-narrow .cb-ide-right { position: absolute; inset: 0; }
+.cb-narrow .cb-ide-layout[data-view="graph"] .cb-ide-right,
+.cb-narrow .cb-ide-layout:not([data-view="graph"]) .cb-ide-left { visibility: hidden; }
+
+.cb-narrow .cb-graph-topbar__search { flex: 1; }
+.cb-narrow .cb-graph-topbar__input { flex: 1; width: 0; min-width: 0; font-size: 16px; }
+.cb-narrow .cb-graph-topbar__zoom { display: none; } /* pinch instead */
+
+/* The Path view covers the reading pane. */
+.cb-narrow .cb-content-panel { position: relative; }
+.cb-narrow .cb-ide-toc { display: none; }
+.cb-narrow .cb-ide-layout[data-view="path"] .cb-ide-toc {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: auto;
+  border-right: none;
+}
+.cb-narrow .cb-ide-toc__list { padding-left: 28px; list-style: decimal; }
+.cb-narrow .cb-ide-toc__list a { padding: 10px 12px; font-size: 1rem; }
+
+.cb-narrow .cb-book-pane__select { flex: 1; min-width: 0; padding: 6px 8px; font-size: 0.85rem; }
+.cb-narrow .cb-book-pane__select.cb-single { display: none; }
+.cb-narrow .cb-book-pane__controls:not(:has(select:not(.cb-single))) { display: none; }
+
+.cb-narrow .cb-read-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.cb-read-bar .cb-btn { min-height: 40px; }
+.cb-read-bar__position { font-size: 0.8rem; color: var(--color-muted); }
+.cb-note-btn--has { border-color: var(--color-accent); color: var(--color-accent); font-weight: 700; }
+
+.cb-note-sheet { display: none; }
+.cb-narrow .cb-note-sheet:not([hidden]) {
+  display: block;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.cb-note-sheet__text {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  resize: vertical;
+}
+.cb-note-sheet__hint { margin: 4px 0 8px; font-size: 0.75rem; color: var(--color-muted); }
+.cb-note-sheet__actions { display: flex; gap: 8px; }
+
+.cb-narrow .cb-view-bar {
+  display: flex;
+  flex-shrink: 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+.cb-view-bar button {
+  flex: 1;
+  min-height: 48px;
+  border: none;
+  border-top: 3px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+.cb-view-bar button[aria-current="true"] {
+  border-top-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 600;
+}

@@ -199,6 +199,15 @@ panel:
   no_path:
     en: No concepts found on this path.
     zh: 此路径上没有找到概念。
+  hint_tap:
+    en: Tap a concept in the graph, or tap Next to start at the beginning of the path.
+    zh: 点按图中的概念，或点按“下一个”从路径起点开始。
+  no_page:
+    en: There is no page for this concept yet.
+    zh: 此概念还没有页面。
+  offline_missing:
+    en: You are offline and this page has not been saved. Connect to the internet to check for it.
+    zh: 当前处于离线状态，且此页面未保存。请连接网络后再查看。
   # {requested}/{shown} are language names from `langname` below.
   fallback_notice:
     en: '{requested} not yet generated — showing {shown}'
@@ -215,6 +224,75 @@ panel:
   log_dropped:
     en: "✗ Connection to the API dropped or is unreachable.\n  Check the API terminal for errors, or run: bash scripts/start-api.sh"
     zh: "✗ 与 API 的连接中断或无法访问。\n  请检查 API 终端的错误信息，或运行：bash scripts/start-api.sh"
+
+# Phone layout: the bottom bar's views and the reading bar.
+view:
+  graph:
+    en: Graph
+    zh: 概念图
+  read:
+    en: Read
+    zh: 阅读
+  path:
+    en: Path
+    zh: 学习路径
+  previous:
+    en: ‹ Previous
+    zh: ‹ 上一个
+  next:
+    en: Next ›
+    zh: 下一个 ›
+
+# Proofreading notes (phone layout).
+notes:
+  button:
+    en: Note
+    zh: 批注
+  placeholder:
+    en: What should be corrected on this page?
+    zh: 此页有什么需要修改？
+  kept_here:
+    en: Saved on this device only. Clearing the browser's data deletes it, so export your notes.
+    zh: 仅保存在此设备上。清除浏览器数据会删除批注，请及时导出。
+  not_saved:
+    en: The browser could not save this note. Export your notes to free space.
+    zh: 浏览器无法保存此批注，请先导出批注。
+  delete:
+    en: Delete
+    zh: 删除
+  delete_confirm:
+    en: Delete the note on this page?
+    zh: 删除此页的批注？
+  export:
+    en: Export all
+    zh: 全部导出
+  export_all:
+    en: Export notes ({count})
+    zh: 导出批注（{count}）
+  close:
+    en: Close
+    zh: 关闭
+
+# Offline download on the home page (phone layout).
+offline:
+  download:
+    en: Download for offline
+    zh: 下载离线内容
+  downloading:
+    en: Downloading…
+    zh: 下载中…
+  retry:
+    en: Continue download
+    zh: 继续下载
+  update:
+    en: Update offline copy
+    zh: 更新离线内容
+  incomplete:
+    en: Download incomplete
+    zh: 下载未完成
+  done:
+    en: 'Downloaded {date}'
+    zh: '已下载：{date}'
 
 # Language names, as shown inside UI sentences (panel.fallback_notice).
 langname:

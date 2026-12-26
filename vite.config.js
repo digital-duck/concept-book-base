@@ -3,6 +3,7 @@ import yaml from '@rollup/plugin-yaml'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
+import site from './scripts/vite-site.mjs'
 
 // GitHub Pages serves each repo at https://<org>.github.io/<repo-name>/, so
 // `base` must equal the repo's own folder name. Deriving it from this file's
@@ -34,8 +35,9 @@ const DEV_PORT = parseInt(localEnv.DEV_PORT || process.env.DEV_PORT || '5173', 1
 
 export default defineConfig({
   base: `/${repoName}/`,
-  // locales/*.yaml → bundled JS objects (see src/i18n.js)
-  plugins: [yaml()],
+  // yaml: locales/*.yaml → bundled JS objects (see src/i18n.js)
+  // site: self-contained, installable dist/ (see scripts/vite-site.mjs)
+  plugins: [yaml(), site()],
   server: {
     port: DEV_PORT,
     proxy: {

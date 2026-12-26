@@ -4,6 +4,7 @@ import { loadCatalog, catalogText } from '../data/catalog.js'
 import { Header } from '../components/Header.js'
 import { GraphViewer } from '../components/GraphViewer.js'
 import { ContentPanel } from '../components/ContentPanel.js'
+import { isNarrow } from '../lib/narrow.js'
 
 export async function Domain(container, { id } = {}) {
   container._abortController?.abort()
@@ -24,6 +25,7 @@ export async function Domain(container, { id } = {}) {
   if (container._renderKey !== renderKey) return
 
   const page = document.createElement('div')
+  page.className = 'cb-domain-page'
   page.style.cssText = 'display:flex;flex-direction:column;height:100vh;overflow:hidden'
   container.appendChild(page)
 
@@ -106,8 +108,47 @@ export async function Domain(container, { id } = {}) {
 
   layout.append(left, gutter, right)
   page.appendChild(layout)
+  page.appendChild(_viewBar(layout, abortController.signal))
 
   _wireResize(gutter, left, layout, abortController.signal)
+}
+
+// Phone layout: one view at a time (graph / read / path), chosen by
+// layout.dataset.view — the panes stay mounted and style.css shows one. On
+// wide screens the attribute has no effect and the bar is hidden.
+//
+// Each switch pushes a history entry with the *same* URL, so the device's Back
+// button returns to the previous view; changing the hash instead would make
+// the router rebuild the page and lose the graph's selection.
+function _viewBar(layout, signal) {
+  const bar = document.createElement('nav')
+  bar.className = 'cb-view-bar cb-narrow-only'
+  const buttons = ['graph', 'read', 'path'].map(view => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.dataset.view = view
+    i18n(b, `view.${view}`)
+    b.addEventListener('click', () => go(view))
+    bar.appendChild(b)
+    return b
+  })
+
+  function show(view) {
+    layout.dataset.view = view
+    buttons.forEach(b => b.setAttribute('aria-current', String(b.dataset.view === view)))
+  }
+  function go(view) {
+    if (!isNarrow() || layout.dataset.view === view) return
+    history.pushState({ cbView: view }, '')
+    show(view)
+  }
+  history.replaceState({ cbView: 'graph' }, '')
+  show('graph')
+
+  window.addEventListener('popstate', e => show(e.state?.cbView || 'graph'), { signal })
+  window.addEventListener('cb:nodeSelected', () => go('read'), { signal })
+  window.addEventListener('cb:readRequested', () => go('read'), { signal })
+  return bar
 }
 
 // Drag the gutter to resize the graph/content split. Left panel gets an
