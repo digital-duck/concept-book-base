@@ -234,6 +234,20 @@ const PARTS = {
         // Capstone path listed before anything is chosen.
         await tab(p, 'path')
         assert.equal(await p.locator('.cb-ide-toc__list a').last().getAttribute('data-node-id'), d.capstone)
+        // A concept with no page anywhere: dimmed in the path, and the empty
+        // page offers a neighbour that has one instead of a dead end.
+        const written = new Set(d.generated_concepts.map(c => c.name))
+        const gap = await graph(p).evaluate(w => window.__cb_RAW.nodes.map(n => n.id), null).then(ids => ids.find(i => !written.has(i)))
+        if (gap) {
+          await graph(p).evaluate(n => window.selectNode(n), gap)
+          await p.locator('.cb-ide-empty').waitFor({ state: 'attached' })
+          await tab(p, 'path')
+          assert((await p.locator('.cb-ide-toc__nopage').count()) >= 1, `${d.id}: concept with no page is not marked in the path`)
+          if (await p.locator('.cb-ide-toc__list a:not(.cb-ide-toc__nopage)').count()) {
+            await tab(p, 'read')
+            assert((await p.locator('.cb-ide-empty .cb-btn').count()) >= 1, `${d.id}: empty page offers no way on`)
+          }
+        }
         await tab(p, 'graph')
         const other = await p.locator('.cb-lang-picker').inputValue() === 'zh' ? 'en' : 'zh'
         await p.locator('.cb-lang-picker').selectOption(other)

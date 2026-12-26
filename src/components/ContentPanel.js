@@ -206,7 +206,7 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
     btn.className = 'cb-btn'
     i18n(btn, key)
     btn.addEventListener('click', () => {
-      const n = learningPath[_pathIndex() + step]
+      const n = _stepTo(step)
       if (n) display(n)
     })
   })
@@ -217,11 +217,21 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
 
   // -1 before anything is shown, so Next opens the first step.
   const _pathIndex = () => learningPath.findIndex(n => n.id === displayNodeId)
+  // A concept with no page in any model, level or language (not written yet).
+  const _hasPage = n => conceptIndex.has(n.id)
+  // The next concept along the path that has a page: reading never stops on an
+  // empty screen. null when there is none that way.
+  function _stepTo(step) {
+    for (let i = _pathIndex() + step; learningPath[i]; i += step) {
+      if (_hasPage(learningPath[i])) return learningPath[i]
+    }
+    return null
+  }
 
   function syncReadBar() {
     const i = _pathIndex()
-    prevBtn.disabled = i <= 0
-    nextBtn.disabled = i >= learningPath.length - 1
+    prevBtn.disabled = !_stepTo(-1)
+    nextBtn.disabled = !_stepTo(1)
     position.textContent = learningPath.length ? `${i < 0 ? '–' : i + 1} / ${learningPath.length}` : ''
   }
 
@@ -364,6 +374,10 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
       a.textContent = tag ? `${tag} ${n.label}` : n.label
       a.dataset.nodeId = n.id
       if (n.id === displayNodeId) a.className = 'cb-ide-toc__current'
+      if (!_hasPage(n)) {
+        a.classList.add('cb-ide-toc__nopage')
+        a.title = t('panel.no_page')
+      }
       a.addEventListener('click', (e) => {
         e.preventDefault()
         display(n)
@@ -488,6 +502,19 @@ export function ContentPanel(domain, { level = 'intro', lang = 'en', graphViewer
           <p>${isNarrow() ? t(navigator.onLine ? 'panel.no_page' : 'panel.offline_missing') : t('panel.missing', { model: state.model, level: state.level, lang: state.lang })}</p>
         </div>
       `
+      // On a phone, offer the nearest concepts that have a page instead of a dead end.
+      if (isNarrow()) {
+        for (const [step, key] of [[-1, 'view.previous'], [1, 'view.next']]) {
+          const near = _stepTo(step)
+          if (!near) continue
+          const go = document.createElement('button')
+          go.type = 'button'
+          go.className = 'cb-btn cb-ide-empty__go'
+          i18n(go, key)
+          go.addEventListener('click', () => display(near))
+          contentArea.querySelector('.cb-ide-empty').appendChild(go)
+        }
+      }
     }
   }
 
