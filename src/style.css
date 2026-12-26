@@ -956,3 +956,8 @@ button { cursor: pointer; font-family: inherit; }
   color: var(--color-accent);
   font-weight: 600;
 }
+
+/* A long tag or title must wrap instead of widening the home page on a phone. */
+.cb-narrow .cb-card__header { flex-wrap: wrap; }
+.cb-narrow .cb-card__tags { flex-shrink: 1; min-width: 0; max-width: 100%; }
+.cb-narrow .cb-card__tags > * { max-width: 100%; overflow-wrap: anywhere; }
