@@ -48,7 +48,14 @@ function _fillSelect(sel, options, current) {
 // and tables/formulas/diagrams that scroll on their own instead of widening
 // the page.
 const _FRAME_CSS = `
-  nav.toc{display:none!important} .page{display:block!important}
+  nav.toc{display:none!important}
+  /* One reading column for every book: pages made from the book template (a
+     sidebar, 64px side padding, a 2rem title that repeats as a heading) look
+     like the plain concept pages. */
+  .page{display:block!important;max-width:780px!important;margin:0 auto!important;padding:40px 32px!important}
+  .page main{padding:0!important;max-width:none!important}
+  h1.book-title{font-size:1.45rem!important;margin:0 0 12px!important}
+  .subtitle{margin-bottom:24px!important}
   .cb-narrow .page{padding:20px 16px!important}
   .cb-narrow body{overflow-wrap:break-word}
   .cb-narrow table,.cb-narrow pre{display:block;max-width:100%;overflow-x:auto}
@@ -57,6 +64,17 @@ const _FRAME_CSS = `
 `
 function _markFrame(doc) {
   doc?.documentElement?.classList.toggle('cb-narrow', isNarrow())
+  _hideRepeatedTitle(doc)
+}
+
+// A book-template page repeats its title as later headings. Hide the repeats
+// (only where the text is the same).
+function _hideRepeatedTitle(doc) {
+  const key = el => (el?.textContent || '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
+  const heads = [...(doc?.querySelectorAll('h1.book-title, h2') || [])]
+  const title = heads.find(h => h.matches('h1.book-title'))
+  if (!title) return
+  heads.forEach(h => { if (h !== title && key(h) && key(h) === key(title)) h.style.display = 'none' })
 }
 
 // Catalog's generated_concepts entries only carry {name, label, file, model} —
