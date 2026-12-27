@@ -2,7 +2,9 @@
 """Batch pre-generate concept books for all domains.
 
 Picks every application node per domain (the whole graph.yaml applications:
-dict, in order) and runs spl3 for each, updating catalog.json on success —
+dict, in order), then the fewest further nodes needed so that every node has a
+page (a book also writes a page for each node on its prerequisite path; pass
+--applications-only for the applications alone), and runs spl3 for each, updating catalog.json on success —
 same path as the FastAPI backend. Skipping applications beyond the first
 few used to be the default; a domain like college_physics_ch24 has 12, so
 capping silently left the static site incomplete for the rest.
@@ -18,7 +20,8 @@ Usage examples:
     # Dry-run: show what would be generated
     python scripts/batch_generate.py --dry-run
 
-    # Cap cost: at most 1 application per domain
+    # Cap cost: at most 1 application per domain (the nodes it does not
+    # cover are still built; add --applications-only to skip them)
     python scripts/batch_generate.py --n-targets 1
 
     # Only specific domains
@@ -154,6 +157,61 @@ def _get_application_ids(domain_id: str) -> list[str]:
     data = yaml.safe_load(graph_yaml.read_text())
     apps = data.get("applications") or {}
     return list(apps.keys())
+
+
+def _graph_nodes(domain_id: str) -> tuple[dict[str, list[str]], list[str]]:
+    """(prerequisites by node id, application ids) from graph.yaml.
+
+    Nodes keep graph order: primitives, concepts, applications. Prerequisites
+    are `composed_of:` (concepts) or `needs:` (applications).
+    """
+    graph_yaml = DOMAINS_DIR / domain_id / "input" / "graph.yaml"
+    if not graph_yaml.exists():
+        return {}, []
+    data = yaml.safe_load(graph_yaml.read_text()) or {}
+    prereqs: dict[str, list[str]] = {}
+    for section in ("primitives", "concepts", "applications"):
+        for node_id, attrs in (data.get(section) or {}).items():
+            attrs = attrs or {}
+            prereqs[node_id] = list(attrs.get("composed_of") or attrs.get("needs") or [])
+    return prereqs, list((data.get("applications") or {}).keys())
+
+
+def _get_target_ids(domain_id: str, n_targets: int | None = None, cover_all: bool = True) -> list[str]:
+    """Targets to build so that every node gets a concept page.
+
+    A book for one target also writes a page for each node on its prerequisite
+    path, so building only the applications leaves every concept that no
+    application needs without a page. With cover_all, the applications come
+    first and then, until every node is covered, the nodes no other uncovered
+    node needs (the fewest extra books that cover the rest). Applications
+    only: `cover_all=False`.
+    """
+    prereqs, apps = _graph_nodes(domain_id)
+    targets = apps[:n_targets] if n_targets else list(apps)
+    if not cover_all:
+        return targets
+
+    def closure(roots: list[str]) -> set[str]:
+        seen: set[str] = set()
+        stack = list(roots)
+        while stack:
+            n = stack.pop()
+            if n in seen or n not in prereqs:
+                continue
+            seen.add(n)
+            stack.extend(prereqs[n])
+        return seen
+
+    covered = closure(targets)
+    while True:
+        uncovered = [n for n in prereqs if n not in covered]
+        if not uncovered:
+            return targets
+        needed = {p for n in uncovered for p in prereqs[n]}
+        picks = [n for n in uncovered if n not in needed] or uncovered[:1]  # [:1] breaks a cycle
+        targets += picks
+        covered |= closure(picks)
 
 
 def _already_generated(catalog_entry: dict, target: str, model: str, language: str, level: str) -> bool:
@@ -414,6 +472,12 @@ def cli() -> None:
     help="Cap the number of applications generated per domain (default: 2).",
 )
 @click.option(
+    "--cover-all/--applications-only", default=True, show_default=True,
+    help="Also build the nodes no application needs, so every node gets a page "
+         "(default). --applications-only keeps the old behaviour. --n-targets "
+         "still caps the applications.",
+)
+@click.option(
     "--level", default="college", show_default=True,
     help="Comma-separated content level(s) to generate (intro/core/college/research). "
          "Multiple levels run all combinations.",
@@ -454,6 +518,7 @@ def cli() -> None:
 def generate(
     domains: tuple,
     n_targets: int | None,
+    cover_all: bool,
     level,
     language: str,
     llm: str,
@@ -494,11 +559,11 @@ def generate(
     for entry in targets_domains:
         did = entry["id"]
         levels_for_domain = requested_levels or [entry.get("default_level", "college")]
-        app_ids = _get_application_ids(did)
+        app_ids = _get_target_ids(did, n_targets, cover_all)
         if not app_ids:
-            click.echo(f"[skip] {did}: no application nodes in graph.yaml")
+            click.echo(f"[skip] {did}: no nodes in graph.yaml")
             continue
-        selected = app_ids[:n_targets] if n_targets else app_ids
+        selected = app_ids
         if include_set is not None:
             selected = [t for t in selected if t in include_set]
         selected = [t for t in selected if t not in exclude_set]
@@ -583,7 +648,7 @@ def generate(
     help="Also list each domain's not-yet-generated target ids.",
 )
 def status(domains: tuple, verbose: bool) -> None:
-    """Show, per domain, how many application targets have been generated."""
+    """Show, per domain, how many targets (applications, then the nodes they do not cover) have been generated."""
     domains = _resolve_domains(domains)
     catalog = _load_catalog()
     domain_map = {d["id"]: d for d in catalog}
@@ -604,7 +669,7 @@ def status(domains: tuple, verbose: bool) -> None:
     total_done = total_targets = 0
     for entry in entries:
         did = entry["id"]
-        app_ids = _get_application_ids(did)
+        app_ids = _get_target_ids(did)
         books = entry.get("books", [])
         done_targets = sorted({b["target"] for b in books if b["target"] in app_ids})
         pending = [t for t in app_ids if t not in done_targets]
